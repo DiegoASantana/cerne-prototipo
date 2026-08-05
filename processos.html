@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Processos — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="processos">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+let filtros = { busca: "", status: "todos", cliente: "todos" };
+
+function renderPage() {
+  const clientes = DB.get("clientes");
+  const root = document.getElementById("page-root");
+  root.innerHTML = `
+    <div class="page-header">
+      <h1 class="h1">Processos</h1>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="window.location.href='processo-novo.html'">${ICONS.plus} Novo Processo</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-box">
+        ${ICONS.search}
+        <input class="input" id="busca-processo" placeholder="Buscar por título ou número CNJ...">
+      </div>
+      <select class="input" id="filtro-cliente">
+        <option value="todos">Cliente: Todos</option>
+        ${clientes.map(c => `<option value="${c.id}">${c.nome}</option>`).join("")}
+      </select>
+      <select class="input" id="filtro-status">
+        <option value="todos">Status: Todos</option>
+        <option value="andamento">Em Andamento</option>
+        <option value="suspenso">Suspenso</option>
+        <option value="encerrado">Encerrado</option>
+      </select>
+    </div>
+
+    <div id="processos-table-wrap"></div>
+  `;
+
+  document.getElementById("busca-processo").addEventListener("input", e => { filtros.busca = e.target.value.toLowerCase(); renderTable(); });
+  document.getElementById("filtro-cliente").addEventListener("change", e => { filtros.cliente = e.target.value; renderTable(); });
+  document.getElementById("filtro-status").addEventListener("change", e => { filtros.status = e.target.value; renderTable(); });
+
+  renderTable();
+}
+
+function renderTable() {
+  const wrap = document.getElementById("processos-table-wrap");
+  const clientes = DB.get("clientes");
+  let processos = DB.get("processos");
+
+  if (filtros.status !== "todos") processos = processos.filter(p => p.status === filtros.status);
+  if (filtros.cliente !== "todos") processos = processos.filter(p => p.clienteId === Number(filtros.cliente));
+  if (filtros.busca) {
+    processos = processos.filter(p =>
+      p.titulo.toLowerCase().includes(filtros.busca) ||
+      (p.cnj && p.cnj.replace(/\D/g,"").includes(filtros.busca.replace(/\D/g,"")))
+    );
+  }
+
+  function nomeCliente(id) { return clientes.find(c => c.id === id)?.nome || "—"; }
+
+  if (processos.length === 0) {
+    wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">⚖️</div><div class="empty-title">Nenhum processo encontrado</div>
+      <div class="empty-desc">Tente ajustar os filtros ou cadastre um novo processo.</div>
+      <button class="btn btn-primary" onclick="window.location.href='processo-novo.html'">+ Novo Processo</button></div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Título</th><th>Cliente</th><th>Status</th><th>Abertura</th></tr></thead>
+        <tbody>
+          ${processos.map(p => `
+            <tr onclick="window.location.href='processo-detalhes.html?id=${p.id}'">
+              <td style="font-weight:500;">${p.titulo}</td>
+              <td>${nomeCliente(p.clienteId)}</td>
+              <td>${statusProcessoBadge(p.status)}</td>
+              <td>${formatDate(p.abertura)}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+      <div class="pagination"><span class="pagination-info">Exibindo 1–${processos.length} de ${processos.length}</span></div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>

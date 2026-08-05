@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Novo Honorário — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="financeiro">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+let ehDespesa = false;
+let parcelado = false;
+
+function renderPage() {
+  ehDespesa = new URLSearchParams(window.location.search).get("tipo") === "despesa";
+  const clientes = DB.get("clientes").filter(c => c.status === "ativo");
+  const processos = DB.get("processos").filter(p => p.status === "andamento");
+  const root = document.getElementById("page-root");
+
+  root.innerHTML = `
+    <div class="breadcrumb"><a href="financeiro.html">Financeiro</a><span class="sep">/</span><span class="current">${ehDespesa ? "Nova Despesa" : "Novo Honorário"}</span></div>
+    <h1 class="h1 mb-6">${ehDespesa ? "Nova Despesa" : "Novo Honorário"}</h1>
+
+    <div class="card">
+      <div class="field-row">
+        <div class="field"><label>Cliente ${ehDespesa ? "" : '<span class="required">*</span>'}</label>
+          <select class="input" id="clienteId"><option value="">${ehDespesa ? "Nenhum" : "Selecionar cliente..."}</option>${clientes.map(c => `<option value="${c.id}">${c.nome}</option>`).join("")}</select>
+        </div>
+        <div class="field"><label>Processo vinculado</label>
+          <select class="input" id="processoId"><option value="">Nenhum</option>${processos.map(p => `<option value="${p.id}">${p.titulo}</option>`).join("")}</select>
+        </div>
+      </div>
+
+      ${ehDespesa ? `
+      <div class="field"><label>Categoria <span class="required">*</span></label>
+        <select class="input" id="categoria">${MOCK_CATEGORIAS.despesa.map(c => `<option>${c}</option>`).join("")}</select>
+      </div>` : ""}
+
+      <div class="field"><label>Descrição <span class="required">*</span></label><input class="input" id="descricao" placeholder="${ehDespesa ? "Ex: Custas judiciais" : "Ex: Honorários advocatícios — Ação de Cobrança"}"></div>
+
+      <div class="field-row">
+        <div class="field"><label>Valor ${ehDespesa ? "" : "total"} <span class="required">*</span></label><input class="input" id="valor" placeholder="R$ 0,00"></div>
+        <div class="field"><label>Data de vencimento <span class="required">*</span></label><input class="input" type="date" id="vencimento" value="2026-08-15"></div>
+      </div>
+
+      ${!ehDespesa ? `
+      <div class="field-group-title">Parcelamento</div>
+      <label class="checkbox-row mb-3"><input type="checkbox" id="chk-parcelado" onchange="toggleParcelamento(this.checked)"> Parcelar honorários</label>
+      <div id="parcelamento-fields" class="hidden">
+        <div class="field-row">
+          <div class="field"><label>Número de parcelas</label><input class="input" type="number" id="numParcelas" min="2" max="60" value="3" onchange="atualizarPreviewParcelas()"></div>
+          <div class="field"><label>Primeiro vencimento</label><input class="input" type="date" id="primeiroVencimento" value="2026-08-15" onchange="atualizarPreviewParcelas()"></div>
+        </div>
+        <div id="preview-parcelas" class="text-body-sm text-secondary"></div>
+      </div>` : ""}
+
+      <div class="field-group-title">Observações</div>
+      <div class="field"><textarea class="input" id="observacoes" placeholder="Observações adicionais..."></textarea></div>
+
+      <div class="flex justify-between mt-6">
+        <button class="btn btn-secondary" onclick="window.location.href='financeiro.html'">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarLancamento()">${ehDespesa ? "Registrar Despesa" : "Registrar Honorário"}</button>
+      </div>
+    </div>
+  `;
+}
+
+function toggleParcelamento(checked) {
+  parcelado = checked;
+  document.getElementById("parcelamento-fields").classList.toggle("hidden", !checked);
+  if (checked) atualizarPreviewParcelas();
+}
+
+function atualizarPreviewParcelas() {
+  const valorTotal = parseFloat((document.getElementById("valor").value || "0").replace(/[^\d,]/g,"").replace(",", ".")) || 0;
+  const n = Number(document.getElementById("numParcelas").value) || 1;
+  const dataBase = document.getElementById("primeiroVencimento").value;
+  const valorParcela = valorTotal / n;
+
+  let html = "<strong>Parcelas geradas:</strong><br>";
+  for (let i = 0; i < n; i++) {
+    const d = new Date(dataBase + "T00:00:00");
+    d.setMonth(d.getMonth() + i);
+    const iso = d.toISOString().slice(0,10);
+    html += `Parcela ${i+1}: ${formatMoney(valorParcela)} — venc. ${formatDate(iso)}<br>`;
+  }
+  document.getElementById("preview-parcelas").innerHTML = html;
+}
+
+function salvarLancamento() {
+  const descricao = document.getElementById("descricao").value.trim();
+  const valorRaw = document.getElementById("valor").value.trim();
+  const valorTotal = parseFloat(valorRaw.replace(/[^\d,]/g,"").replace(",", ".")) || 0;
+  const vencimento = document.getElementById("vencimento").value;
+  const clienteId = document.getElementById("clienteId").value ? Number(document.getElementById("clienteId").value) : null;
+  const processoId = document.getElementById("processoId").value ? Number(document.getElementById("processoId").value) : null;
+
+  if (!descricao || valorTotal <= 0 || !vencimento) {
+    toast("Preencha a descrição, um valor maior que zero e o vencimento.", "error");
+    return;
+  }
+  if (!ehDespesa && !clienteId) {
+    toast("Selecione um cliente para o honorário.", "error");
+    return;
+  }
+
+  if (!ehDespesa && parcelado) {
+    const n = Number(document.getElementById("numParcelas").value) || 1;
+    const dataBase = document.getElementById("primeiroVencimento").value;
+    const valorParcela = valorTotal / n;
+    for (let i = 0; i < n; i++) {
+      const d = new Date(dataBase + "T00:00:00");
+      d.setMonth(d.getMonth() + i);
+      DB.add("financeiro", {
+        tipo: "honorario", clienteId, processoId,
+        descricao: `${descricao} ${i+1}/${n}`,
+        valor: Math.round(valorParcela * 100) / 100,
+        vencimento: d.toISOString().slice(0,10),
+        status: "pendente", dataPagamento: null
+      });
+    }
+    toast(`Honorário parcelado em ${n}x registrado com sucesso.`, "success");
+  } else {
+    DB.add("financeiro", {
+      tipo: ehDespesa ? "despesa" : "honorario",
+      clienteId, processoId, descricao, valor: valorTotal, vencimento,
+      status: "pendente", dataPagamento: null,
+      categoria: ehDespesa ? document.getElementById("categoria").value : undefined
+    });
+    toast(ehDespesa ? "Despesa registrada com sucesso." : "Honorário registrado com sucesso.", "success");
+  }
+
+  setTimeout(() => window.location.href = "financeiro.html", 700);
+}
+</script>
+</body>
+</html>

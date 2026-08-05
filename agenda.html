@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agenda — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+<style>
+  .cal-grid { display: grid; grid-template-columns: 60px repeat(7, 1fr); border: 1px solid var(--gray-200); border-radius: var(--radius-md); overflow: hidden; background: white; }
+  .cal-head { background: var(--gray-50); padding: 8px; text-align: center; font-size: 12px; font-weight: 600; color: var(--gray-600); border-bottom: 1px solid var(--gray-200); border-left: 1px solid var(--gray-200); }
+  .cal-head.today { color: var(--color-primary); background: var(--color-primary-light); }
+  .cal-time { padding: 6px; font-size: 11px; color: var(--gray-400); text-align: right; border-top: 1px solid var(--gray-100); }
+  .cal-cell { border-top: 1px solid var(--gray-100); border-left: 1px solid var(--gray-200); min-height: 44px; padding: 2px; position: relative; }
+  .cal-event { border-radius: 4px; padding: 3px 6px; font-size: 11px; margin-bottom: 2px; cursor: pointer; overflow: hidden; }
+  .cal-event.audiencia { background: var(--color-info-bg); color: var(--color-info); }
+  .cal-event.prazo { background: var(--color-danger-bg); color: var(--color-danger); }
+  .cal-event.reuniao { background: var(--color-warning-bg); color: var(--color-warning); }
+  .cal-event.tarefa { background: var(--color-success-bg); color: var(--color-success); }
+  .cal-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: var(--gray-600); flex-wrap: wrap; }
+</style>
+</head>
+<body data-active-nav="agenda">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const DIAS_SEMANA = [
+  { data: "2026-07-27", label: "SEG 27" },
+  { data: "2026-07-28", label: "TER 28" },
+  { data: "2026-07-29", label: "QUA 29" },
+  { data: "2026-07-30", label: "QUI 30" },
+  { data: "2026-07-31", label: "SEX 31" },
+  { data: "2026-08-01", label: "SAB 01" },
+  { data: "2026-08-02", label: "DOM 02" }
+];
+const HORAS = ["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00"];
+
+function renderPage() {
+  const root = document.getElementById("page-root");
+  const compromissos = DB.get("compromissos");
+  const clientes = DB.get("clientes");
+
+  function eventosNoSlot(data, hora) {
+    return compromissos.filter(c => c.data === data && c.horaInicio.slice(0,2) === hora.slice(0,2));
+  }
+  function clienteNome(id) { return clientes.find(c => c.id === id)?.nome || null; }
+
+  root.innerHTML = `
+    <div class="page-header">
+      <h1 class="h1">Agenda</h1>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="window.location.href='agenda-novo.html'">${ICONS.plus} Novo Compromisso</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <span class="text-body" style="font-weight:600;">Semana de 27 jul – 02 ago 2026</span>
+    </div>
+
+    <div class="cal-grid">
+      <div class="cal-head"></div>
+      ${DIAS_SEMANA.map(d => `<div class="cal-head ${d.data === "2026-07-29" ? "today" : ""}">${d.label}</div>`).join("")}
+      ${HORAS.map(hora => `
+        <div class="cal-time">${hora}</div>
+        ${DIAS_SEMANA.map(d => {
+          const eventos = eventosNoSlot(d.data, hora);
+          return `<div class="cal-cell" onclick="${eventos.length ? '' : `window.location.href='agenda-novo.html'`}">
+            ${eventos.map(ev => `
+              <div class="cal-event ${ev.tipo}" onclick="event.stopPropagation(); abrirDetalhe(${ev.id})">
+                <strong>${ev.horaInicio}</strong> ${ev.titulo}
+              </div>
+            `).join("")}
+          </div>`;
+        }).join("")}
+      `).join("")}
+    </div>
+
+    <div class="cal-legend">
+      <span>🔵 Audiência</span><span>🔴 Prazo</span><span>🟡 Reunião</span><span>🟢 Tarefa</span>
+    </div>
+
+    <div id="detalhe-panel"></div>
+  `;
+}
+
+function abrirDetalhe(id) {
+  const c = DB.findById("compromissos", id);
+  const cliente = c.clienteId ? DB.get("clientes").find(cl => cl.id === c.clienteId) : null;
+  const processo = c.processoId ? DB.get("processos").find(p => p.id === c.processoId) : null;
+
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.innerHTML = `
+    <div class="modal-box">
+      <div class="modal-header"><h2 class="h2">${c.titulo}</h2><button class="btn-icon" data-close>✕</button></div>
+      <div class="modal-body">
+        <p class="text-body"><strong>Data:</strong> ${formatDate(c.data)} às ${c.horaInicio}${c.horaFim ? " – " + c.horaFim : ""}</p>
+        ${c.local ? `<p class="text-body"><strong>Local:</strong> ${c.local}</p>` : ""}
+        ${cliente ? `<p class="text-body"><strong>Cliente:</strong> ${cliente.nome}</p>` : ""}
+        ${processo ? `<p class="text-body"><strong>Processo:</strong> ${processo.titulo}</p>` : ""}
+        ${c.descricao ? `<p class="text-body mt-2 text-secondary">${c.descricao}</p>` : ""}
+        ${!cliente && !processo ? `<p class="text-body-sm text-secondary mt-2">Sem vínculo com cliente ou processo.</p>` : ""}
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="excluir-compromisso">Excluir</button>
+        <button class="btn btn-primary" data-close>Fechar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => overlay.remove()));
+  overlay.querySelector("#excluir-compromisso").addEventListener("click", () => {
+    overlay.remove();
+    const msg = c.tipo === "prazo"
+      ? "Este compromisso foi criado automaticamente por um prazo processual. Excluir aqui não remove o prazo do processo. Deseja continuar?"
+      : "Tem certeza que deseja excluir este compromisso?";
+    confirmAction({
+      title: "Excluir compromisso",
+      message: msg,
+      confirmLabel: "Excluir",
+      onConfirm: () => {
+        const all = DB.get("compromissos").filter(x => x.id !== id);
+        DB.set("compromissos", all);
+        toast("Compromisso excluído.", "success");
+        renderPage();
+      }
+    });
+  });
+}
+</script>
+</body>
+</html>

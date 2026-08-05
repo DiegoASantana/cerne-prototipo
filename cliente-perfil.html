@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perfil do Cliente — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="clientes">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+function getClienteId() {
+  return Number(new URLSearchParams(window.location.search).get("id")) || DB.get("clientes")[0].id;
+}
+
+let abaAtiva = "dados";
+
+function renderPage() {
+  const id = getClienteId();
+  const cliente = DB.findById("clientes", id);
+  const root = document.getElementById("page-root");
+
+  if (!cliente) {
+    root.innerHTML = `<div class="empty-state"><div class="empty-title">Cliente não encontrado</div></div>`;
+    return;
+  }
+
+  const processos = DB.get("processos").filter(p => p.clienteId === id);
+  const documentos = DB.get("documentos").filter(d => d.clienteId === id);
+  const compromissos = DB.get("compromissos").filter(c => c.clienteId === id);
+
+  root.innerHTML = `
+    <div class="breadcrumb">
+      <a href="clientes.html">Clientes</a><span class="sep">/</span><span class="current">${cliente.nome}</span>
+    </div>
+
+    <div class="page-header">
+      <div>
+        <h1 class="h1">👤 ${cliente.nome}</h1>
+        <p class="text-secondary text-body-sm mt-1">
+          ${cliente.tipo} • ${cliente.tipo === "PF" ? "CPF" : "CNPJ"}: ${cliente.doc} • ${statusClienteBadge(cliente.status)}
+        </p>
+        <p class="text-secondary text-body-sm mt-1">📞 ${cliente.telefone} &nbsp;•&nbsp; ✉️ ${cliente.email || "—"}</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-secondary" onclick="window.location.href='cliente-novo.html'">${ICONS.edit} Editar</button>
+        <button class="btn btn-danger" onclick="inativarCliente(${cliente.id})">Inativar</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab ${abaAtiva === 'dados' ? 'active' : ''}" onclick="mudarAba('dados')">Dados</button>
+      <button class="tab ${abaAtiva === 'processos' ? 'active' : ''}" onclick="mudarAba('processos')">Processos (${processos.length})</button>
+      <button class="tab ${abaAtiva === 'financeiro' ? 'active' : ''}" onclick="mudarAba('financeiro')">Financeiro</button>
+      <button class="tab ${abaAtiva === 'documentos' ? 'active' : ''}" onclick="mudarAba('documentos')">Documentos (${documentos.length})</button>
+      <button class="tab ${abaAtiva === 'agenda' ? 'active' : ''}" onclick="mudarAba('agenda')">Agenda</button>
+      <button class="tab ${abaAtiva === 'anotacoes' ? 'active' : ''}" onclick="mudarAba('anotacoes')">Anotações</button>
+    </div>
+
+    <div id="aba-content"></div>
+  `;
+
+  renderAba(cliente, processos, documentos, compromissos);
+}
+
+function mudarAba(aba) { abaAtiva = aba; renderPage(); }
+
+function renderAba(cliente, processos, documentos, compromissos) {
+  const el = document.getElementById("aba-content");
+
+  if (abaAtiva === "dados") {
+    el.innerHTML = `
+      <div class="card">
+        <div class="grid-2">
+          <div><span class="text-label text-secondary">Nome / Razão Social</span><p class="text-body">${cliente.nome}</p></div>
+          <div><span class="text-label text-secondary">${cliente.tipo === "PF" ? "CPF" : "CNPJ"}</span><p class="text-body">${cliente.doc}</p></div>
+          <div><span class="text-label text-secondary">E-mail</span><p class="text-body">${cliente.email || "—"}</p></div>
+          <div><span class="text-label text-secondary">Telefone</span><p class="text-body">${cliente.telefone}</p></div>
+          <div><span class="text-label text-secondary">Cidade / UF</span><p class="text-body">${cliente.cidade || "—"} / ${cliente.uf || "—"}</p></div>
+          <div><span class="text-label text-secondary">Cliente desde</span><p class="text-body">${formatDate(cliente.criadoEm)}</p></div>
+        </div>
+      </div>`;
+  } else if (abaAtiva === "processos") {
+    el.innerHTML = processos.length ? `
+      <div class="flex justify-between mb-3"><span></span><button class="btn btn-secondary btn-sm" onclick="window.location.href='processo-novo.html?clienteId=${cliente.id}'">+ Novo Processo</button></div>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Título</th><th>Número CNJ</th><th>Status</th><th>Abertura</th></tr></thead>
+        <tbody>${processos.map(p => `
+          <tr onclick="window.location.href='processo-detalhes.html?id=${p.id}'">
+            <td style="font-weight:500;">${p.titulo}</td>
+            <td>${p.cnj || "—"}</td>
+            <td>${statusProcessoBadge(p.status)}</td>
+            <td>${formatDate(p.abertura)}</td>
+          </tr>`).join("")}</tbody>
+      </table></div>
+    ` : emptyState("⚖️", "Nenhum processo cadastrado", "Cadastre o primeiro processo deste cliente.", "processo-novo.html?clienteId="+cliente.id, "+ Novo Processo");
+  } else if (abaAtiva === "financeiro") {
+    const lanc = DB.get("financeiro").filter(f => f.clienteId === cliente.id);
+    const aReceber = lanc.filter(f => f.tipo === "honorario" && f.status !== "pago").reduce((s,f)=>s+f.valor,0);
+    const recebido = lanc.filter(f => f.tipo === "honorario" && f.status === "pago").reduce((s,f)=>s+f.valor,0);
+    el.innerHTML = `
+      <div class="grid-2 mb-4">
+        <div class="finance-card neutral"><div class="finance-label">A Receber</div><div class="finance-value">${formatMoney(aReceber)}</div></div>
+        <div class="finance-card success"><div class="finance-label">Recebido</div><div class="finance-value">${formatMoney(recebido)}</div></div>
+      </div>
+      ${lanc.length ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Status</th></tr></thead>
+        <tbody>${lanc.map(f => `<tr onclick="window.location.href='financeiro.html'"><td>${f.descricao}</td><td>${formatMoney(f.valor)}</td><td>${formatDate(f.vencimento)}</td><td>${statusFinanceiroBadge(f.status)}</td></tr>`).join("")}</tbody>
+      </table></div>` : emptyState("💰","Nenhum lançamento financeiro","Nenhum honorário ou despesa vinculado a este cliente.")}
+    `;
+  } else if (abaAtiva === "documentos") {
+    el.innerHTML = documentos.length ? `
+      <div class="flex justify-between mb-3"><span></span><button class="btn btn-secondary btn-sm" onclick="abrirUpload(${cliente.id})">+ Enviar Documento</button></div>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Nome</th><th>Categoria</th><th>Enviado em</th><th></th></tr></thead>
+        <tbody>${documentos.map(d => `<tr><td>📄 ${d.nome}</td><td>${d.categoria}</td><td>${formatDate(d.enviadoEm)}</td>
+          <td class="row-actions"><button class="btn-icon" onclick="event.stopPropagation(); toast('Download simulado: ${d.nome}','info')">${ICONS.download}</button></td></tr>`).join("")}</tbody>
+      </table></div>
+    ` : emptyState("📁","Nenhum documento enviado","Envie o primeiro documento deste cliente.", null, "+ Enviar Documento", () => abrirUpload(cliente.id));
+  } else if (abaAtiva === "agenda") {
+    el.innerHTML = compromissos.length ? `
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Título</th><th>Data</th><th>Hora</th></tr></thead>
+        <tbody>${compromissos.map(c => `<tr onclick="window.location.href='agenda.html'"><td>${c.titulo}</td><td>${formatDate(c.data)}</td><td>${c.horaInicio}</td></tr>`).join("")}</tbody>
+      </table></div>
+    ` : emptyState("📅","Nenhum compromisso vinculado","Este cliente não possui compromissos agendados.");
+  } else if (abaAtiva === "anotacoes") {
+    el.innerHTML = `
+      <div class="field mb-4"><textarea class="input" id="nova-anotacao" placeholder="Adicionar uma nova anotação..."></textarea></div>
+      <button class="btn btn-secondary btn-sm mb-4" onclick="toast('Anotação adicionada.','success')">+ Adicionar Anotação</button>
+      <div class="card"><p class="text-body-sm text-secondary">29/07/2026 09:12</p><p class="text-body">Cliente prefere contato via WhatsApp.</p></div>
+    `;
+  }
+}
+
+function emptyState(icon, title, desc, href, cta, onclickFn) {
+  return `<div class="empty-state"><div class="empty-icon">${icon}</div><div class="empty-title">${title}</div><div class="empty-desc">${desc}</div>
+    ${cta ? `<button class="btn btn-primary" ${href ? `onclick="window.location.href='${href}'"` : ""}>${cta}</button>` : ""}</div>`;
+}
+
+function abrirUpload() { toast("Modal de upload (simulado nesta tela).", "info"); }
+
+function inativarCliente(id) {
+  confirmAction({
+    title: "Inativar cliente",
+    message: "O cliente não será excluído. Todo o histórico de processos, documentos e financeiro será preservado.",
+    confirmLabel: "Inativar",
+    onConfirm: () => {
+      DB.update("clientes", id, { status: "inativo" });
+      toast("Cliente inativado com sucesso.", "success");
+      setTimeout(() => window.location.href = "clientes.html", 600);
+    }
+  });
+}
+</script>
+</body>
+</html>

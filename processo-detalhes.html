@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detalhes do Processo — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="processos">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+function getProcessoId() {
+  return Number(new URLSearchParams(window.location.search).get("id")) || DB.get("processos")[0].id;
+}
+let abaAtiva = "dados";
+
+function renderPage() {
+  const id = getProcessoId();
+  const processo = DB.findById("processos", id);
+  const root = document.getElementById("page-root");
+  if (!processo) { root.innerHTML = `<div class="empty-state"><div class="empty-title">Processo não encontrado</div></div>`; return; }
+
+  const cliente = DB.findById("clientes", processo.clienteId);
+  const movimentacoes = DB.get("movimentacoes").filter(m => m.processoId === id).sort((a,b) => b.data.localeCompare(a.data));
+  const prazos = DB.get("prazos").filter(p => p.processoId === id);
+  const documentos = DB.get("documentos").filter(d => d.processoId === id);
+  const financeiro = DB.get("financeiro").filter(f => f.processoId === id);
+  const compromissos = DB.get("compromissos").filter(c => c.processoId === id);
+
+  root.innerHTML = `
+    <div class="breadcrumb"><a href="processos.html">Processos</a><span class="sep">/</span><span class="current">${processo.titulo}</span></div>
+
+    <div class="page-header">
+      <div>
+        <h1 class="h1">⚖️ ${processo.titulo} ${cliente ? "— " + cliente.nome : ""}</h1>
+        <p class="text-secondary text-body-sm mt-1">
+          Nº CNJ: ${processo.cnj || "não informado"} • ${statusProcessoBadge(processo.status)}
+        </p>
+        <p class="text-secondary text-body-sm mt-1">
+          ${processo.tribunal || "—"} ${processo.vara ? "• " + processo.vara : ""} • Abertura: ${formatDate(processo.abertura)}
+        </p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-secondary" onclick="toast('Edição simulada neste protótipo.','info')">${ICONS.edit} Editar</button>
+        ${processo.status !== "encerrado" ? `<button class="btn btn-danger" onclick="encerrarProcesso(${processo.id})">Encerrar</button>` : ""}
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab ${abaAtiva==='dados'?'active':''}" onclick="mudarAba('dados')">Dados</button>
+      <button class="tab ${abaAtiva==='movimentacoes'?'active':''}" onclick="mudarAba('movimentacoes')">Movimentações (${movimentacoes.length})</button>
+      <button class="tab ${abaAtiva==='prazos'?'active':''}" onclick="mudarAba('prazos')">Prazos (${prazos.length})</button>
+      <button class="tab ${abaAtiva==='documentos'?'active':''}" onclick="mudarAba('documentos')">Documentos (${documentos.length})</button>
+      <button class="tab ${abaAtiva==='financeiro'?'active':''}" onclick="mudarAba('financeiro')">Financeiro</button>
+      <button class="tab ${abaAtiva==='agenda'?'active':''}" onclick="mudarAba('agenda')">Agenda</button>
+      <button class="tab ${abaAtiva==='anotacoes'?'active':''}" onclick="mudarAba('anotacoes')">Anotações</button>
+    </div>
+
+    <div id="aba-content"></div>
+  `;
+
+  renderAba(processo, cliente, movimentacoes, prazos, documentos, financeiro, compromissos);
+}
+
+function mudarAba(aba) { abaAtiva = aba; renderPage(); }
+
+function renderAba(processo, cliente, movimentacoes, prazos, documentos, financeiro, compromissos) {
+  const el = document.getElementById("aba-content");
+
+  if (abaAtiva === "dados") {
+    el.innerHTML = `
+      <div class="card">
+        <div class="grid-2">
+          <div><span class="text-label text-secondary">Cliente</span><p class="text-body">${cliente ? cliente.nome : "—"}</p></div>
+          <div><span class="text-label text-secondary">Polo do cliente</span><p class="text-body">${processo.poloCliente}</p></div>
+          <div><span class="text-label text-secondary">Tipo de ação</span><p class="text-body">${processo.tipoAcao || "—"}</p></div>
+          <div><span class="text-label text-secondary">Valor da causa</span><p class="text-body">${formatMoney(processo.valorCausa || 0)}</p></div>
+          <div><span class="text-label text-secondary">Parte autora</span><p class="text-body">${processo.parteAutora || "—"}</p></div>
+          <div><span class="text-label text-secondary">Parte ré</span><p class="text-body">${processo.parteRe || "—"}</p></div>
+        </div>
+      </div>`;
+  } else if (abaAtiva === "movimentacoes") {
+    el.innerHTML = `
+      <div class="flex justify-between mb-3"><span></span><button class="btn btn-secondary btn-sm" onclick="abrirModalMovimentacao(${processo.id})">+ Nova Movimentação</button></div>
+      ${movimentacoes.length ? movimentacoes.map(m => `
+        <div class="card mb-3">
+          <div class="flex justify-between">
+            <span class="text-body" style="font-weight:600;">${iconeMov(m.tipo)} ${m.tipo}</span>
+            <span class="text-body-sm text-secondary">${formatDate(m.data)}</span>
+          </div>
+          <p class="text-body mt-2">${m.descricao}</p>
+        </div>
+      `).join("") : emptyState("📋","Nenhuma movimentação registrada","Registre a primeira movimentação deste processo.")}
+    `;
+  } else if (abaAtiva === "prazos") {
+    el.innerHTML = `
+      <div class="flex justify-between mb-3"><span></span><button class="btn btn-secondary btn-sm" onclick="abrirModalPrazo(${processo.id})">+ Novo Prazo</button></div>
+      ${prazos.length ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Descrição</th><th>Vencimento</th><th>Tipo</th><th>Status</th></tr></thead>
+        <tbody>${prazos.map(p => {
+          const dias = daysUntil(p.vencimento);
+          const badge = dias < 0 ? '<span class="badge badge-danger">Vencido</span>' : dias <= 3 ? '<span class="badge badge-danger">Vencendo</span>' : '<span class="badge badge-warning">Pendente</span>';
+          return `<tr><td>${p.descricao}</td><td>${formatDate(p.vencimento)}</td><td>${p.tipo}</td><td>${badge}</td></tr>`;
+        }).join("")}</tbody>
+      </table></div>` : emptyState("🔴","Nenhum prazo registrado","Registre o primeiro prazo processual.")}
+    `;
+  } else if (abaAtiva === "documentos") {
+    el.innerHTML = `
+      <div class="flex justify-between mb-3"><span></span><button class="btn btn-secondary btn-sm" onclick="toast('Upload simulado neste protótipo.','info')">+ Enviar Documento</button></div>
+      ${documentos.length ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Nome</th><th>Categoria</th><th>Enviado em</th><th></th></tr></thead>
+        <tbody>${documentos.map(d => `<tr><td>📄 ${d.nome}</td><td>${d.categoria}</td><td>${formatDate(d.enviadoEm)}</td>
+          <td class="row-actions"><button class="btn-icon" onclick="event.stopPropagation(); toast('Download simulado: ${d.nome}','info')">${ICONS.download}</button></td></tr>`).join("")}</tbody>
+      </table></div>` : emptyState("📁","Nenhum documento vinculado","Envie o primeiro documento deste processo.")}
+    `;
+  } else if (abaAtiva === "financeiro") {
+    el.innerHTML = financeiro.length ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Status</th></tr></thead>
+        <tbody>${financeiro.map(f => `<tr onclick="window.location.href='financeiro.html'"><td>${f.descricao}</td><td>${formatMoney(f.valor)}</td><td>${formatDate(f.vencimento)}</td><td>${statusFinanceiroBadge(f.status)}</td></tr>`).join("")}</tbody>
+      </table></div>` : emptyState("💰","Nenhum lançamento financeiro","Nenhum honorário ou despesa vinculado a este processo.");
+  } else if (abaAtiva === "agenda") {
+    el.innerHTML = compromissos.length ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr><th>Título</th><th>Data</th><th>Hora</th></tr></thead>
+        <tbody>${compromissos.map(c => `<tr onclick="window.location.href='agenda.html'"><td>${c.titulo}</td><td>${formatDate(c.data)}</td><td>${c.horaInicio}</td></tr>`).join("")}</tbody>
+      </table></div>` : emptyState("📅","Nenhum compromisso vinculado","Nenhum compromisso de agenda vinculado a este processo.");
+  } else if (abaAtiva === "anotacoes") {
+    el.innerHTML = `
+      <div class="field mb-4"><textarea class="input" placeholder="Adicionar uma nova anotação..."></textarea></div>
+      <button class="btn btn-secondary btn-sm" onclick="toast('Anotação adicionada.','success')">+ Adicionar Anotação</button>
+    `;
+  }
+}
+
+function iconeMov(tipo) {
+  const map = { "Decisão": "📋", "Petição": "📄", "Audiência": "🎙️", "Sentença": "⚖️", "Acórdão": "⚖️", "Outro": "📌" };
+  return map[tipo] || "📌";
+}
+
+function emptyState(icon, title, desc) {
+  return `<div class="empty-state"><div class="empty-icon">${icon}</div><div class="empty-title">${title}</div><div class="empty-desc">${desc}</div></div>`;
+}
+
+function encerrarProcesso(id) {
+  confirmAction({
+    title: "Encerrar processo",
+    message: "Selecione o motivo do encerramento nesta simulação: Ganho, Perdido, Acordo, Arquivado ou Outro. O processo ficará em modo somente leitura.",
+    confirmLabel: "Encerrar",
+    onConfirm: () => {
+      DB.update("processos", id, { status: "encerrado" });
+      toast("Processo encerrado com sucesso.", "success");
+      renderPage();
+    }
+  });
+}
+
+/* ---------- Modal: Nova Movimentação ---------- */
+function abrirModalMovimentacao(processoId) {
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.innerHTML = `
+    <div class="modal-box">
+      <div class="modal-header"><h2 class="h2">Nova Movimentação</h2><button class="btn-icon" data-close>✕</button></div>
+      <div class="modal-body">
+        <div class="field"><label>Data <span class="required">*</span></label><input class="input" type="date" id="mov-data" value="2026-07-29"></div>
+        <div class="field"><label>Tipo <span class="required">*</span></label>
+          <select class="input" id="mov-tipo"><option>Despacho</option><option>Decisão</option><option>Sentença</option><option>Acórdão</option><option>Petição</option><option>Audiência</option><option>Outro</option></select>
+        </div>
+        <div class="field"><label>Descrição <span class="required">*</span></label><textarea class="input" id="mov-desc" placeholder="Descreva a movimentação..."></textarea></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-secondary" data-close>Cancelar</button><button class="btn btn-primary" id="mov-salvar">Salvar</button></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => overlay.remove()));
+  overlay.querySelector("#mov-salvar").addEventListener("click", () => {
+    const desc = document.getElementById("mov-desc").value.trim();
+    if (!desc) { toast("Informe a descrição da movimentação.", "error"); return; }
+    DB.add("movimentacoes", { processoId, data: document.getElementById("mov-data").value, tipo: document.getElementById("mov-tipo").value, descricao: desc });
+    overlay.remove();
+    toast("Movimentação registrada com sucesso.", "success");
+    renderPage();
+  });
+}
+
+/* ---------- Modal: Novo Prazo ---------- */
+function abrirModalPrazo(processoId) {
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.innerHTML = `
+    <div class="modal-box">
+      <div class="modal-header"><h2 class="h2">Novo Prazo</h2><button class="btn-icon" data-close>✕</button></div>
+      <div class="modal-body">
+        <div class="field"><label>Descrição <span class="required">*</span></label><input class="input" id="prazo-desc" placeholder="Ex: Recurso de Apelação"></div>
+        <div class="field-row">
+          <div class="field"><label>Data de vencimento <span class="required">*</span></label><input class="input" type="date" id="prazo-data"></div>
+          <div class="field"><label>Tipo de prazo</label><select class="input" id="prazo-tipo"><option>Recurso</option><option>Contestação</option><option>Manifestação</option><option>Audiência</option><option>Outro</option></select></div>
+        </div>
+        <div class="auth-alert info">ℹ️ Um compromisso será criado automaticamente na Agenda com esta data.</div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-secondary" data-close>Cancelar</button><button class="btn btn-primary" id="prazo-salvar">Salvar Prazo</button></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => overlay.remove()));
+  overlay.querySelector("#prazo-salvar").addEventListener("click", () => {
+    const desc = document.getElementById("prazo-desc").value.trim();
+    const data = document.getElementById("prazo-data").value;
+    if (!desc || !data) { toast("Preencha a descrição e a data de vencimento.", "error"); return; }
+    const processo = DB.findById("processos", processoId);
+    DB.add("prazos", { processoId, descricao: desc, vencimento: data, tipo: document.getElementById("prazo-tipo").value, status: "pendente" });
+    DB.add("compromissos", { titulo: "Prazo: " + desc, tipo: "prazo", data, horaInicio: "23:59", horaFim: null, local: "", clienteId: processo.clienteId, processoId, descricao: "Gerado automaticamente pelo processo." });
+    overlay.remove();
+    toast("Prazo registrado. Um compromisso foi criado automaticamente na Agenda.", "success");
+    renderPage();
+  });
+}
+</script>
+</body>
+</html>

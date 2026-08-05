@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrar — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-brand">
+    <img src="img/logo_branco.png" alt="Cerne — Sistema Jurídico" class="auth-logo">
+  </div>
+
+  <div class="auth-card">
+    <h2>Entrar na conta</h2>
+    <p class="auth-desc">Acesse com seu e-mail e senha cadastrados.</p>
+
+    <div class="auth-alert error hidden" id="login-error">
+      ⚠️ E-mail ou senha incorretos.
+    </div>
+    <div class="auth-alert warning hidden" id="login-blocked">
+      🔒 Conta temporariamente bloqueada. Tente novamente em 15 minutos.
+    </div>
+
+    <form id="login-form">
+      <div class="field">
+        <label for="email">E-mail</label>
+        <input class="input" type="email" id="email" placeholder="seuemail@exemplo.com" value="carlos.mendes@escritorio.adv.br" required>
+      </div>
+      <div class="field">
+        <label for="senha">Senha</label>
+        <input class="input" type="password" id="senha" placeholder="••••••••" value="senha123" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Entrar</button>
+    </form>
+
+    <div class="auth-footer">
+      <a class="btn-ghost" href="recuperar-senha.html">Esqueci minha senha</a>
+    </div>
+  </div>
+
+  <p class="auth-copy">© 2026 Cerne — Protótipo de demonstração</p>
+</div>
+
+<script src="js/data.js"></script>
+<script>
+document.getElementById("login-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  const email = document.getElementById("email").value.trim();
+  const senha = document.getElementById("senha").value;
+  document.getElementById("login-error").classList.add("hidden");
+  document.getElementById("login-blocked").classList.add("hidden");
+
+  // Simulação: qualquer e-mail/senha não vazios autenticam no protótipo.
+  // Campos vazios simulam erro de credenciais inválidas.
+  if (!email || !senha) {
+    document.getElementById("login-error").classList.remove("hidden");
+    return;
+  }
+
+  localStorage.setItem("cerne_logado", "true");
+  window.location.href = "dashboard.html";
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Configurações — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="configuracoes">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+let abaConfig = "escritorio";
+
+function renderPage() {
+  const root = document.getElementById("page-root");
+  root.innerHTML = `
+    <h1 class="h1 mb-6">Configurações</h1>
+    <div class="tabs">
+      <button class="tab ${abaConfig==='escritorio'?'active':''}" onclick="mudarAbaConfig('escritorio')">Escritório</button>
+      <button class="tab ${abaConfig==='perfil'?'active':''}" onclick="mudarAbaConfig('perfil')">Perfil</button>
+      <button class="tab ${abaConfig==='seguranca'?'active':''}" onclick="mudarAbaConfig('seguranca')">Segurança</button>
+      <button class="tab ${abaConfig==='notificacoes'?'active':''}" onclick="mudarAbaConfig('notificacoes')">Notificações</button>
+      <button class="tab ${abaConfig==='integracoes'?'active':''}" onclick="mudarAbaConfig('integracoes')">Integrações</button>
+      <button class="tab ${abaConfig==='categorias'?'active':''}" onclick="mudarAbaConfig('categorias')">Categorias</button>
+    </div>
+    <div id="config-content"></div>
+  `;
+  renderConfigContent();
+}
+
+function mudarAbaConfig(a) { abaConfig = a; renderPage(); }
+
+function renderConfigContent() {
+  const el = document.getElementById("config-content");
+  const esc = DB.get("escritorio");
+
+  if (abaConfig === "escritorio") {
+    el.innerHTML = `
+      <div class="card">
+        <div class="flex items-center gap-4 mb-6">
+          <div style="width:72px;height:72px;background:var(--gray-100);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;">C</div>
+          <button class="btn btn-secondary btn-sm">Trocar imagem</button>
+          <span class="text-micro text-secondary">200x200px, JPG/PNG, máx 2MB</span>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Nome do escritório <span class="required">*</span></label><input class="input" value="${esc.nome}" id="cfg-nome"></div>
+          <div class="field"><label>Número OAB</label><input class="input" value="${esc.oab}" id="cfg-oab"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>CNPJ do escritório</label><input class="input" value="${esc.cnpj}" id="cfg-cnpj"></div>
+          <div class="field"><label>Telefone</label><input class="input" value="${esc.telefone}" id="cfg-tel"></div>
+        </div>
+        <div class="field"><label>E-mail de contato</label><input class="input" value="${esc.email}" id="cfg-email"></div>
+        <div class="field"><label>Endereço</label><input class="input" value="${esc.endereco}" id="cfg-end"></div>
+        <button class="btn btn-primary mt-4" onclick="salvarEscritorio()">Salvar Configurações</button>
+      </div>`;
+  } else if (abaConfig === "perfil") {
+    el.innerHTML = `
+      <div class="card">
+        <div class="field-row">
+          <div class="field"><label>Nome completo</label><input class="input" value="${esc.advogado}"></div>
+          <div class="field"><label>E-mail</label><input class="input" value="carlos.mendes@escritorio.adv.br"></div>
+        </div>
+        <div class="field"><label>Telefone</label><input class="input" value="${esc.telefone}"></div>
+        <button class="btn btn-primary mt-4" onclick="toast('Perfil atualizado com sucesso.','success')">Salvar Perfil</button>
+      </div>`;
+  } else if (abaConfig === "seguranca") {
+    el.innerHTML = `
+      <div class="card">
+        <div class="field"><label>Senha atual <span class="required">*</span></label><input class="input" type="password" placeholder="••••••••"></div>
+        <div class="field"><label>Nova senha <span class="required">*</span></label><input class="input" type="password" placeholder="••••••••"></div>
+        <div class="field"><label>Confirmar nova senha <span class="required">*</span></label><input class="input" type="password" placeholder="••••••••"></div>
+        <button class="btn btn-primary mt-4" onclick="toast('Senha alterada com sucesso.','success')">Alterar Senha</button>
+      </div>`;
+  } else if (abaConfig === "notificacoes") {
+    el.innerHTML = `
+      <div class="card">
+        <div class="field-group-title" style="margin-top:0;">Canais de Notificação</div>
+        <div class="flex justify-between items-center mb-4">
+          <span class="text-body">E-mail <span class="text-secondary text-body-sm">— contato@carlosmendes.adv.br</span></span>
+          <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="flex justify-between items-center mb-4">
+          <span class="text-body">SMS <span class="text-secondary text-body-sm">— (11) 99999-0001</span></span>
+          <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="flex justify-between items-center mb-4">
+          <span class="text-body">WhatsApp <span class="text-secondary text-body-sm">— (11) 99999-0001</span></span>
+          <label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="field-group-title">Antecedência Padrão</div>
+        <div class="field"><select class="input"><option>24 horas antes</option><option>12 horas antes</option><option>1 hora antes</option></select></div>
+        <div class="field-group-title">Alerta de Honorários Vencendo</div>
+        <div class="field"><label>Avisar com quantos dias de antecedência</label><input class="input" type="number" value="3" style="width:100px;"></div>
+        <button class="btn btn-primary mt-4" onclick="toast('Preferências de notificação salvas.','success')">Salvar Preferências</button>
+      </div>`;
+  } else if (abaConfig === "integracoes") {
+    el.innerHTML = `
+      <div class="card mb-4">
+        <div class="flex justify-between items-center">
+          <div><div class="text-body" style="font-weight:600;">🗓️ Google Calendar</div><span class="badge badge-neutral mt-1">Não conectado</span></div>
+          <button class="btn btn-primary" onclick="conectarIntegracao(this, 'Google Calendar')">Conectar</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="flex justify-between items-center">
+          <div><div class="text-body" style="font-weight:600;">📅 Microsoft Outlook Calendar</div><span class="badge badge-neutral mt-1">Não conectado</span></div>
+          <button class="btn btn-primary" onclick="conectarIntegracao(this, 'Outlook Calendar')">Conectar</button>
+        </div>
+      </div>`;
+  } else if (abaConfig === "categorias") {
+    el.innerHTML = `
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Categorias de Documento</div>
+          ${MOCK_CATEGORIAS.documento.map(c => `<div class="flex justify-between" style="padding:6px 0;"><span class="text-body-sm">${c}</span><button class="btn-icon">${ICONS.edit}</button></div>`).join("")}
+          <button class="btn btn-secondary btn-sm mt-3">+ Nova Categoria</button>
+        </div>
+        <div class="card">
+          <div class="card-title">Categorias de Despesa</div>
+          ${MOCK_CATEGORIAS.despesa.map(c => `<div class="flex justify-between" style="padding:6px 0;"><span class="text-body-sm">${c}</span><button class="btn-icon">${ICONS.edit}</button></div>`).join("")}
+          <button class="btn btn-secondary btn-sm mt-3">+ Nova Categoria</button>
+        </div>
+      </div>`;
+  }
+}
+
+function salvarEscritorio() {
+  DB.set("escritorio", {
+    ...DB.get("escritorio"),
+    nome: document.getElementById("cfg-nome").value,
+    oab: document.getElementById("cfg-oab").value,
+    cnpj: document.getElementById("cfg-cnpj").value,
+    telefone: document.getElementById("cfg-tel").value,
+    email: document.getElementById("cfg-email").value,
+    endereco: document.getElementById("cfg-end").value
+  });
+  toast("Configurações do escritório salvas com sucesso.", "success");
+}
+
+function conectarIntegracao(btn, nome) {
+  toast(`${nome} conectado com sucesso.`, "success");
+  const badge = btn.parentElement.querySelector(".badge");
+  badge.className = "badge badge-success mt-1";
+  badge.textContent = "Conectado";
+  btn.textContent = "Desconectar";
+  btn.className = "btn btn-secondary";
+}
+</script>
+</body>
+</html>

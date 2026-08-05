@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financeiro — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="financeiro">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+let abaFin = "honorarios";
+
+function renderPage() {
+  const root = document.getElementById("page-root");
+  const lanc = DB.get("financeiro");
+  const clientes = DB.get("clientes");
+
+  const aReceber = lanc.filter(f => f.tipo === "honorario" && f.status !== "pago" && f.status !== "cancelado").reduce((s,f)=>s+f.valor,0);
+  const recebido = lanc.filter(f => f.tipo === "honorario" && f.status === "pago").reduce((s,f)=>s+f.valor,0);
+  const despesas = lanc.filter(f => f.tipo === "despesa").reduce((s,f)=>s+f.valor,0);
+  const inadimplencia = lanc.filter(f => f.status === "atrasado").reduce((s,f)=>s+f.valor,0);
+
+  root.innerHTML = `
+    <div class="page-header">
+      <h1 class="h1">Financeiro</h1>
+      <div class="page-actions">
+        <button class="btn btn-secondary" onclick="window.location.href='financeiro-honorario-novo.html?tipo=despesa'">${ICONS.plus} Nova Despesa</button>
+        <button class="btn btn-primary" onclick="window.location.href='financeiro-honorario-novo.html'">${ICONS.plus} Novo Honorário</button>
+      </div>
+    </div>
+
+    <div class="grid-4 mb-6">
+      <div class="finance-card neutral"><div class="finance-label">A Receber</div><div class="finance-value">${formatMoney(aReceber)}</div><div class="text-micro text-secondary mt-1">Julho 2026</div></div>
+      <div class="finance-card success"><div class="finance-label">Recebido</div><div class="finance-value">${formatMoney(recebido)}</div><div class="text-micro text-secondary mt-1">Julho 2026</div></div>
+      <div class="finance-card danger"><div class="finance-label">Despesas</div><div class="finance-value">${formatMoney(despesas)}</div><div class="text-micro text-secondary mt-1">Julho 2026</div></div>
+      <div class="finance-card danger"><div class="finance-label">Inadimplência</div><div class="finance-value">${formatMoney(inadimplencia)}</div><div class="text-micro text-secondary mt-1">Em atraso</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab ${abaFin==='honorarios'?'active':''}" onclick="mudarAbaFin('honorarios')">Honorários</button>
+      <button class="tab ${abaFin==='despesas'?'active':''}" onclick="mudarAbaFin('despesas')">Despesas</button>
+      <button class="tab ${abaFin==='relatorios'?'active':''}" onclick="mudarAbaFin('relatorios')">Relatórios</button>
+      <button class="tab ${abaFin==='inadimplencia'?'active':''}" onclick="mudarAbaFin('inadimplencia')">Inadimplência</button>
+    </div>
+
+    <div id="fin-content"></div>
+  `;
+
+  function nomeCliente(id) { return clientes.find(c => c.id === id)?.nome || "—"; }
+  window._nomeCliente = nomeCliente;
+  renderFinContent();
+}
+
+function mudarAbaFin(a) { abaFin = a; renderFinContent(); }
+
+function renderFinContent() {
+  const el = document.getElementById("fin-content");
+  const lanc = DB.get("financeiro");
+  const nomeCliente = window._nomeCliente;
+
+  if (abaFin === "honorarios") {
+    const honorarios = lanc.filter(f => f.tipo === "honorario");
+    el.innerHTML = `<div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Cliente</th><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Status</th><th></th></tr></thead>
+      <tbody>${honorarios.map(f => `
+        <tr>
+          <td>${nomeCliente(f.clienteId)}</td><td>${f.descricao}</td><td>${formatMoney(f.valor)}</td><td>${formatDate(f.vencimento)}</td><td>${statusFinanceiroBadge(f.status)}</td>
+          <td>${f.status !== "pago" ? `<button class="btn btn-sm btn-secondary" onclick="abrirModalPagamento(${f.id})">Registrar Pagamento</button>` : ""}</td>
+        </tr>`).join("")}</tbody>
+    </table></div>`;
+  } else if (abaFin === "despesas") {
+    const desp = lanc.filter(f => f.tipo === "despesa");
+    el.innerHTML = `<div class="table-wrap"><table class="data-table">
+      <thead><tr><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Data</th><th>Status</th></tr></thead>
+      <tbody>${desp.map(f => `<tr><td>${f.descricao}</td><td>${f.categoria || "—"}</td><td>${formatMoney(f.valor)}</td><td>${formatDate(f.vencimento)}</td><td>${statusFinanceiroBadge(f.status)}</td></tr>`).join("")}</tbody>
+    </table></div>`;
+  } else if (abaFin === "relatorios") {
+    const meses = ["Mar","Abr","Mai","Jun","Jul","Ago"];
+    const receitasFake = [4200, 5800, 6100, 7300, 12300, 0];
+    const despesasFake = [900, 1100, 800, 1500, 1200, 0];
+    el.innerHTML = `
+      <div class="card mb-4">
+        <div class="card-title">📈 Fluxo de Caixa — Últimos 6 meses</div>
+        <div class="flex gap-3" style="align-items:flex-end; height:160px; padding-top:16px;">
+          ${meses.map((m,i) => `
+            <div class="flex flex-col items-center" style="flex:1;">
+              <div class="flex gap-1" style="align-items:flex-end; height:120px;">
+                <div style="width:16px; background:var(--color-success); border-radius:2px 2px 0 0; height:${receitasFake[i]/80}px;" title="Receita: ${formatMoney(receitasFake[i])}"></div>
+                <div style="width:16px; background:var(--color-danger); border-radius:2px 2px 0 0; height:${despesasFake[i]/80}px;" title="Despesa: ${formatMoney(despesasFake[i])}"></div>
+              </div>
+              <span class="text-micro text-secondary mt-1">${m}</span>
+            </div>
+          `).join("")}
+        </div>
+        <div class="cal-legend mt-3"><span>🟩 Receitas</span><span>🟥 Despesas</span></div>
+      </div>
+      <div class="card"><div class="card-title">Resumo do Período</div>
+        <p class="text-body">Receitas: <strong>${formatMoney(receitasFake.reduce((a,b)=>a+b,0))}</strong></p>
+        <p class="text-body">Despesas: <strong>${formatMoney(despesasFake.reduce((a,b)=>a+b,0))}</strong></p>
+      </div>
+    `;
+  } else if (abaFin === "inadimplencia") {
+    const atrasados = lanc.filter(f => f.status === "atrasado");
+    if (!atrasados.length) {
+      el.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div><div class="empty-title">Parabéns!</div><div class="empty-desc">Não há honorários em atraso.</div></div>`;
+      return;
+    }
+    const porCliente = {};
+    atrasados.forEach(f => {
+      const nome = nomeCliente(f.clienteId);
+      porCliente[nome] = porCliente[nome] || [];
+      porCliente[nome].push(f);
+    });
+    el.innerHTML = Object.entries(porCliente).map(([nome, items]) => {
+      const total = items.reduce((s,f)=>s+f.valor,0);
+      return `<div class="card mb-3">
+        <div class="flex justify-between"><span class="text-body" style="font-weight:600;">${nome}</span><span class="text-danger" style="font-weight:700;">${formatMoney(total)}</span></div>
+        ${items.map(f => `<p class="text-body-sm text-secondary mt-2">${f.descricao} — venceu em ${formatDate(f.vencimento)} (${Math.abs(daysUntil(f.vencimento))} dias atrás)</p>`).join("")}
+      </div>`;
+    }).join("");
+  }
+}
+
+function abrirModalPagamento(id) {
+  const f = DB.findById("financeiro", id);
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.innerHTML = `
+    <div class="modal-box">
+      <div class="modal-header"><h2 class="h2">Registrar Pagamento</h2><button class="btn-icon" data-close>✕</button></div>
+      <div class="modal-body">
+        <p class="text-body mb-4">${f.descricao}<br><span class="text-secondary text-body-sm">Valor esperado: ${formatMoney(f.valor)}</span></p>
+        <div class="field"><label>Data de pagamento <span class="required">*</span></label><input class="input" type="date" id="pag-data" value="2026-07-29"></div>
+        <div class="field"><label>Valor recebido <span class="required">*</span></label><input class="input" id="pag-valor" value="${f.valor.toFixed(2).replace(".",",")}"></div>
+        <div class="field"><label>Observação</label><input class="input" id="pag-obs" placeholder="Ex: PIX recebido às 10h"></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-secondary" data-close>Cancelar</button><button class="btn btn-primary" id="pag-confirmar">Confirmar Pagamento</button></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => overlay.remove()));
+  overlay.querySelector("#pag-confirmar").addEventListener("click", () => {
+    DB.update("financeiro", id, { status: "pago", dataPagamento: document.getElementById("pag-data").value });
+    overlay.remove();
+    toast("Pagamento registrado. Status atualizado para Pago.", "success");
+    renderPage();
+  });
+}
+</script>
+</body>
+</html>

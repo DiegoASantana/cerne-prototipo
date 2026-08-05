@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Documentos — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+<style>
+  .dropzone { border: 2px dashed var(--gray-200); border-radius: var(--radius-md); padding: 32px; text-align: center; color: var(--gray-600); margin-bottom: var(--space-5); cursor: pointer; }
+  .dropzone:hover { border-color: var(--color-primary-medium); background: var(--color-primary-light); }
+</style>
+</head>
+<body data-active-nav="documentos">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+let filtrosDoc = { busca: "", clienteId: "todos", categoria: "todos" };
+
+function renderPage() {
+  const clientes = DB.get("clientes");
+  const root = document.getElementById("page-root");
+  root.innerHTML = `
+    <div class="page-header">
+      <h1 class="h1">Documentos</h1>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="abrirModalUpload()">${ICONS.plus} Enviar Documento</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-box">${ICONS.search}<input class="input" id="busca-doc" placeholder="Buscar por nome..."></div>
+      <select class="input" id="filtro-cliente-doc">
+        <option value="todos">Cliente: Todos</option>
+        ${clientes.map(c => `<option value="${c.id}">${c.nome}</option>`).join("")}
+      </select>
+      <select class="input" id="filtro-categoria-doc">
+        <option value="todos">Categoria: Todas</option>
+        ${MOCK_CATEGORIAS.documento.map(c => `<option value="${c}">${c}</option>`).join("")}
+      </select>
+    </div>
+
+    <div id="doc-table-wrap"></div>
+  `;
+
+  document.getElementById("busca-doc").addEventListener("input", e => { filtrosDoc.busca = e.target.value.toLowerCase(); renderDocTable(); });
+  document.getElementById("filtro-cliente-doc").addEventListener("change", e => { filtrosDoc.clienteId = e.target.value; renderDocTable(); });
+  document.getElementById("filtro-categoria-doc").addEventListener("change", e => { filtrosDoc.categoria = e.target.value; renderDocTable(); });
+
+  renderDocTable();
+}
+
+function renderDocTable() {
+  const wrap = document.getElementById("doc-table-wrap");
+  const clientes = DB.get("clientes");
+  let docs = DB.get("documentos");
+
+  if (filtrosDoc.busca) docs = docs.filter(d => d.nome.toLowerCase().includes(filtrosDoc.busca));
+  if (filtrosDoc.clienteId !== "todos") docs = docs.filter(d => d.clienteId === Number(filtrosDoc.clienteId));
+  if (filtrosDoc.categoria !== "todos") docs = docs.filter(d => d.categoria === filtrosDoc.categoria);
+
+  function nomeCliente(id) { return clientes.find(c => c.id === id)?.nome || "—"; }
+
+  if (docs.length === 0) {
+    wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">📁</div><div class="empty-title">Nenhum documento encontrado</div>
+      <div class="empty-desc">Tente ajustar os filtros ou envie um novo documento.</div>
+      <button class="btn btn-primary" onclick="abrirModalUpload()">+ Enviar Documento</button></div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Nome</th><th>Categoria</th><th>Cliente</th><th>Enviado em</th><th></th></tr></thead>
+        <tbody>
+          ${docs.map(d => `
+            <tr>
+              <td>${d.nome.match(/\.(jpg|jpeg|png)$/i) ? "🖼️" : "📄"} ${d.nome}</td>
+              <td><span class="badge badge-info">${d.categoria}</span></td>
+              <td>${nomeCliente(d.clienteId)}</td>
+              <td>${formatDate(d.enviadoEm)}</td>
+              <td class="row-actions">
+                <button class="btn-icon" title="Download" onclick="event.stopPropagation(); toast('Download simulado: ${d.nome}', 'info')">${ICONS.download}</button>
+                <button class="btn-icon" title="Renomear" onclick="event.stopPropagation(); toast('Renomeação simulada.', 'info')">${ICONS.edit}</button>
+                <button class="btn-icon" title="Excluir" onclick="event.stopPropagation(); excluirDocumento(${d.id})">${ICONS.trash}</button>
+              </td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+      <div class="pagination"><span class="pagination-info">Exibindo 1–${docs.length} de ${docs.length}</span></div>
+    </div>
+  `;
+}
+
+function excluirDocumento(id) {
+  const doc = DB.findById("documentos", id);
+  confirmAction({
+    title: "Excluir documento",
+    message: `Tem certeza que deseja excluir "${doc.nome}"? Esta ação não pode ser desfeita.`,
+    confirmLabel: "Excluir",
+    onConfirm: () => {
+      DB.set("documentos", DB.get("documentos").filter(d => d.id !== id));
+      toast("Documento excluído.", "success");
+      renderDocTable();
+    }
+  });
+}
+
+function abrirModalUpload() {
+  const clientes = DB.get("clientes").filter(c => c.status === "ativo");
+  const processos = DB.get("processos");
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay";
+  overlay.innerHTML = `
+    <div class="modal-box wide">
+      <div class="modal-header"><h2 class="h2">Enviar Documento</h2><button class="btn-icon" data-close>✕</button></div>
+      <div class="modal-body">
+        <div class="dropzone" onclick="document.getElementById('fake-file').click()">
+          📁 Arraste o arquivo aqui ou <strong>clique para selecionar</strong><br>
+          <span class="text-micro">PDF, DOCX, JPG, PNG, XLSX — máx. 20 MB</span>
+          <input type="file" id="fake-file" class="hidden" onchange="document.getElementById('doc-nome').value = this.files[0]?.name || ''">
+        </div>
+        <div class="field"><label>Nome do documento <span class="required">*</span></label><input class="input" id="doc-nome" placeholder="Petição Inicial - João Silva.pdf"></div>
+        <div class="field-row">
+          <div class="field"><label>Categoria <span class="required">*</span></label><select class="input" id="doc-categoria">${MOCK_CATEGORIAS.documento.map(c => `<option>${c}</option>`).join("")}</select></div>
+          <div class="field"><label>Descrição</label><input class="input" id="doc-descricao" placeholder="Descrição opcional"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Cliente <span class="required">*</span></label><select class="input" id="doc-cliente"><option value="">Selecionar...</option>${clientes.map(c => `<option value="${c.id}">${c.nome}</option>`).join("")}</select></div>
+          <div class="field"><label>Processo vinculado</label><select class="input" id="doc-processo"><option value="">Nenhum</option>${processos.map(p => `<option value="${p.id}">${p.titulo}</option>`).join("")}</select></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-secondary" data-close>Cancelar</button><button class="btn btn-primary" id="doc-enviar">Enviar Documento</button></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => overlay.remove()));
+  overlay.querySelector("#doc-enviar").addEventListener("click", () => {
+    const nome = document.getElementById("doc-nome").value.trim();
+    const clienteId = document.getElementById("doc-cliente").value;
+    if (!nome || !clienteId) { toast("Informe o nome do documento e selecione um cliente.", "error"); return; }
+    DB.add("documentos", {
+      nome, categoria: document.getElementById("doc-categoria").value,
+      clienteId: Number(clienteId),
+      processoId: document.getElementById("doc-processo").value ? Number(document.getElementById("doc-processo").value) : null,
+      tamanho: "1.1 MB", enviadoEm: "2026-07-29"
+    });
+    overlay.remove();
+    toast("Documento enviado com sucesso.", "success");
+    renderDocTable();
+  });
+}
+</script>
+</body>
+</html>

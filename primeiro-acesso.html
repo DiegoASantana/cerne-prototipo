@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Criar Nova Senha — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-brand">
+    <img src="img/logo_branco.png" alt="Cerne — Sistema Jurídico" class="auth-logo">
+  </div>
+
+  <div class="auth-card">
+    <h2>Criar nova senha</h2>
+    <p class="auth-desc">Este é seu primeiro acesso. Por segurança, defina uma nova senha antes de continuar.</p>
+
+    <div class="auth-alert info">
+      ℹ️ A senha deve ter no mínimo 8 caracteres, incluindo letra maiúscula, minúscula, número e caractere especial.
+    </div>
+
+    <form id="new-password-form">
+      <div class="field">
+        <label for="nova-senha">Nova senha</label>
+        <input class="input" type="password" id="nova-senha" placeholder="••••••••" required minlength="8">
+        <span class="field-error hidden" id="err-senha">A senha não atende aos requisitos mínimos.</span>
+      </div>
+      <div class="field">
+        <label for="confirmar-senha">Confirmar nova senha</label>
+        <input class="input" type="password" id="confirmar-senha" placeholder="••••••••" required>
+        <span class="field-error hidden" id="err-confirma">As senhas não coincidem.</span>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Salvar senha e continuar</button>
+    </form>
+  </div>
+
+  <p class="auth-copy">© 2026 Cerne — Protótipo de demonstração</p>
+</div>
+
+<script>
+document.getElementById("new-password-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  const senha = document.getElementById("nova-senha").value;
+  const confirma = document.getElementById("confirmar-senha").value;
+  let valid = true;
+
+  const regexOk = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(senha);
+  document.getElementById("err-senha").classList.toggle("hidden", regexOk);
+  if (!regexOk) valid = false;
+
+  const matchOk = senha === confirma && confirma.length > 0;
+  document.getElementById("err-confirma").classList.toggle("hidden", matchOk);
+  if (!matchOk) valid = false;
+
+  if (valid) {
+    localStorage.setItem("cerne_logado", "true");
+    window.location.href = "dashboard.html";
+  }
+});
+</script>
+</body>
+</html>

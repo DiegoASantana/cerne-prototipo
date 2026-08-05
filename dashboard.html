@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="dashboard">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+function renderPage() {
+  const root = document.getElementById("page-root");
+
+  const compromissos = DB.get("compromissos").filter(c => c.data === "2026-07-29")
+    .sort((a,b) => a.horaInicio.localeCompare(b.horaInicio));
+  const prazos = DB.get("prazos").filter(p => p.status === "pendente")
+    .map(p => ({ ...p, dias: daysUntil(p.vencimento) }))
+    .filter(p => p.dias <= 7)
+    .sort((a,b) => a.dias - b.dias);
+  const financeiro = DB.get("financeiro");
+  const processos = DB.get("processos");
+  const clientes = DB.get("clientes");
+  const atividades = DB.get("atividades");
+
+  const aReceber = financeiro.filter(f => f.tipo === "honorario" && f.status !== "cancelado" && f.status !== "pago")
+    .reduce((s,f) => s + f.valor, 0);
+  const recebido = financeiro.filter(f => f.tipo === "honorario" && f.status === "pago")
+    .reduce((s,f) => s + f.valor, 0);
+  const despesas = financeiro.filter(f => f.tipo === "despesa")
+    .reduce((s,f) => s + f.valor, 0);
+
+  const processosAtivos = processos.filter(p => p.status === "andamento").length;
+  const clientesAtivos = clientes.filter(c => c.status === "ativo").length;
+
+  function clienteNome(id) {
+    const c = clientes.find(c => c.id === id);
+    return c ? c.nome : null;
+  }
+
+  const compromissosHtml = compromissos.length ? compromissos.map(c => `
+    <div style="padding:10px 0; border-bottom:1px solid var(--gray-100);">
+      <div class="text-body" style="font-weight:600;">${c.horaInicio}${c.horaFim ? " – "+c.horaFim : ""} ${tipoIcon(c.tipo)} ${c.titulo}</div>
+      <div class="text-body-sm text-secondary">${c.local || (clienteNome(c.clienteId) || "Sem vínculo")}</div>
+    </div>
+  `).join("") : `<p class="text-body-sm text-secondary">Nenhum compromisso hoje. Aproveite para colocar a papelada em ordem.</p>`;
+
+  const prazosHtml = prazos.length ? prazos.map(p => {
+    const cor = p.dias <= 1 ? "🔴" : p.dias <= 3 ? "🟠" : "🟡";
+    const label = p.dias === 0 ? "Hoje" : p.dias === 1 ? "Amanhã" : `Em ${p.dias} dias`;
+    return `
+    <div style="padding:10px 0; border-bottom:1px solid var(--gray-100); cursor:pointer;" onclick="window.location.href='processo-detalhes.html?id=${p.processoId}'">
+      <div class="text-body" style="font-weight:600;">${cor} ${label}</div>
+      <div class="text-body-sm text-secondary">${p.descricao}</div>
+    </div>`;
+  }).join("") : `<p class="text-body-sm text-secondary">Nenhum prazo crítico nos próximos 7 dias. 🎉</p>`;
+
+  const atividadesHtml = atividades.map(a => `
+    <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--gray-100);">
+      <span class="text-body-sm">${a.texto}</span>
+      <span class="text-micro text-disabled">${a.hora}</span>
+    </div>
+  `).join("");
+
+  root.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1 class="h1">Bom dia, Dr. Carlos</h1>
+        <p class="text-secondary text-body-sm">Terça-feira, 29 de julho de 2026</p>
+      </div>
+    </div>
+
+    <div class="toolbar mb-6">
+      <button class="btn btn-primary" onclick="window.location.href='cliente-novo.html'">${ICONS.plus} Novo Cliente</button>
+      <button class="btn btn-secondary" onclick="window.location.href='processo-novo.html'">${ICONS.plus} Novo Processo</button>
+      <button class="btn btn-secondary" onclick="window.location.href='agenda-novo.html'">${ICONS.plus} Nova Audiência</button>
+      <button class="btn btn-secondary" onclick="window.location.href='financeiro-honorario-novo.html'">${ICONS.plus} Novo Lançamento</button>
+    </div>
+
+    <div class="grid-2 mb-4">
+      <div class="card">
+        <div class="card-title">📅 Hoje</div>
+        ${compromissosHtml}
+      </div>
+      <div class="card">
+        <div class="card-title">🔴 Prazos Críticos</div>
+        ${prazosHtml}
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-title">💰 Financeiro — Julho 2026</div>
+      <div class="grid-3">
+        <div class="finance-card neutral">
+          <div class="finance-label">A Receber</div>
+          <div class="finance-value">${formatMoney(aReceber)}</div>
+        </div>
+        <div class="finance-card success">
+          <div class="finance-label">Recebido</div>
+          <div class="finance-value">${formatMoney(recebido)}</div>
+        </div>
+        <div class="finance-card danger">
+          <div class="finance-label">Despesas</div>
+          <div class="finance-value">${formatMoney(despesas)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2 mb-4">
+      <div class="card stat-card clickable" onclick="window.location.href='processos.html'">
+        <div class="card-title">⚖️ Processos</div>
+        <div class="stat-number">${processosAtivos}</div>
+        <div class="stat-label">processos ativos</div>
+      </div>
+      <div class="card stat-card clickable" onclick="window.location.href='clientes.html'">
+        <div class="card-title">👥 Clientes</div>
+        <div class="stat-number">${clientesAtivos}</div>
+        <div class="stat-label">clientes ativos</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📋 Atividades Recentes</div>
+      ${atividadesHtml}
+    </div>
+  `;
+
+  function tipoIcon(tipo) {
+    const map = { audiencia: "🔵", prazo: "🔴", reuniao: "🟡", tarefa: "🟢" };
+    return map[tipo] || "⚪";
+  }
+}
+</script>
+</body>
+</html>

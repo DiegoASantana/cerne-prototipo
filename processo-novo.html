@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Novo Processo — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="processos">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+function renderPage() {
+  const clientes = DB.get("clientes").filter(c => c.status === "ativo");
+  const clientePreSelecionado = new URLSearchParams(window.location.search).get("clienteId");
+  const root = document.getElementById("page-root");
+
+  root.innerHTML = `
+    <div class="breadcrumb"><a href="processos.html">Processos</a><span class="sep">/</span><span class="current">Novo Processo</span></div>
+    <h1 class="h1 mb-6">Novo Processo</h1>
+
+    <div class="card">
+      <div class="field-group-title">Dados do Processo</div>
+      <div class="field-row">
+        <div class="field">
+          <label>Cliente <span class="required">*</span></label>
+          <select class="input" id="clienteId">
+            <option value="">Selecionar cliente...</option>
+            ${clientes.map(c => `<option value="${c.id}" ${String(c.id) === clientePreSelecionado ? "selected" : ""}>${c.nome}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>Polo do cliente <span class="required">*</span></label>
+          <div class="flex gap-4 mt-2" style="height:40px; align-items:center;">
+            <label class="checkbox-row"><input type="radio" name="polo" value="Autor" checked> Autor</label>
+            <label class="checkbox-row"><input type="radio" name="polo" value="Réu"> Réu</label>
+            <label class="checkbox-row"><input type="radio" name="polo" value="Terceiro"> Terceiro</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Título / Identificação <span class="required">*</span></label>
+        <input class="input" id="titulo" placeholder="Ex: Ação de Cobrança - João Silva">
+      </div>
+
+      <div class="field-row">
+        <div class="field"><label>Número CNJ</label><input class="input" id="cnj" placeholder="0000000-00.0000.0.00.0000"></div>
+        <div class="field"><label>Valor da causa</label><input class="input" id="valorCausa" placeholder="R$ 0,00"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Tribunal</label><input class="input" id="tribunal" placeholder="Ex: TJSP"></div>
+        <div class="field"><label>Vara / Juízo</label><input class="input" id="vara" placeholder="Ex: 2ª Vara Cível"></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Tipo de ação</label>
+          <select class="input" id="tipoAcao">
+            <option value="">Selecionar tipo...</option>
+            ${MOCK_CATEGORIAS.tipoAcao.map(t => `<option value="${t}">${t}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>Data de abertura</label><input class="input" type="date" id="abertura" value="2026-07-29"></div>
+      </div>
+
+      <div class="field-group-title">Partes</div>
+      <div class="field-row">
+        <div class="field"><label>Parte autora</label><input class="input" id="parteAutora" placeholder="Nome da parte autora"></div>
+        <div class="field"><label>Parte ré</label><input class="input" id="parteRe" placeholder="Nome da parte ré"></div>
+      </div>
+
+      <div class="field-group-title">Observações Iniciais</div>
+      <div class="field"><textarea class="input" id="observacoes" placeholder="Observações sobre o processo..."></textarea></div>
+
+      <div class="flex justify-between mt-6">
+        <button class="btn btn-secondary" onclick="window.location.href='processos.html'">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarProcesso()">Salvar Processo</button>
+      </div>
+    </div>
+  `;
+}
+
+function salvarProcesso() {
+  const clienteId = document.getElementById("clienteId").value;
+  const titulo = document.getElementById("titulo").value.trim();
+
+  if (!clienteId || !titulo) {
+    toast("Selecione um cliente e informe o título do processo.", "error");
+    return;
+  }
+
+  const novo = DB.add("processos", {
+    titulo,
+    clienteId: Number(clienteId),
+    cnj: document.getElementById("cnj").value.trim() || null,
+    tribunal: document.getElementById("tribunal").value.trim() || null,
+    vara: document.getElementById("vara").value.trim() || null,
+    tipoAcao: document.getElementById("tipoAcao").value,
+    poloCliente: document.querySelector('input[name="polo"]:checked').value,
+    parteAutora: document.getElementById("parteAutora").value.trim(),
+    parteRe: document.getElementById("parteRe").value.trim(),
+    status: "andamento",
+    valorCausa: 0,
+    abertura: document.getElementById("abertura").value
+  });
+
+  toast("Processo cadastrado com sucesso.", "success");
+  setTimeout(() => window.location.href = "processo-detalhes.html?id=" + novo.id, 600);
+}
+</script>
+</body>
+</html>

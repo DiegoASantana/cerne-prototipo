@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clientes — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="clientes">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+let filtroStatus = "todos";
+let filtroBusca = "";
+
+function renderPage() {
+  const root = document.getElementById("page-root");
+  root.innerHTML = `
+    <div class="page-header">
+      <h1 class="h1">Clientes</h1>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="window.location.href='cliente-novo.html'">${ICONS.plus} Novo Cliente</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-box">
+        ${ICONS.search}
+        <input class="input" id="busca-cliente" placeholder="Buscar por nome ou CPF/CNPJ...">
+      </div>
+      <select class="input" id="filtro-status">
+        <option value="todos">Status: Todos</option>
+        <option value="ativo">Ativo</option>
+        <option value="inativo">Inativo</option>
+      </select>
+    </div>
+
+    <div id="clientes-table-wrap"></div>
+  `;
+
+  document.getElementById("busca-cliente").addEventListener("input", (e) => { filtroBusca = e.target.value.toLowerCase(); renderTable(); });
+  document.getElementById("filtro-status").addEventListener("change", (e) => { filtroStatus = e.target.value; renderTable(); });
+
+  renderTable();
+}
+
+function renderTable() {
+  const wrap = document.getElementById("clientes-table-wrap");
+  let clientes = DB.get("clientes");
+
+  if (filtroStatus !== "todos") clientes = clientes.filter(c => c.status === filtroStatus);
+  if (filtroBusca) {
+    clientes = clientes.filter(c =>
+      c.nome.toLowerCase().includes(filtroBusca) ||
+      c.doc.replace(/\D/g,"").includes(filtroBusca.replace(/\D/g,""))
+    );
+  }
+
+  if (clientes.length === 0) {
+    wrap.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">👥</div>
+        <div class="empty-title">Nenhum cliente encontrado</div>
+        <div class="empty-desc">Tente ajustar os filtros ou cadastre um novo cliente.</div>
+        <button class="btn btn-primary" onclick="window.location.href='cliente-novo.html'">+ Novo Cliente</button>
+      </div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Nome</th><th>Tipo</th><th>CPF/CNPJ</th><th>Telefone</th><th>Status</th></tr></thead>
+        <tbody>
+          ${clientes.map(c => `
+            <tr onclick="window.location.href='cliente-perfil.html?id=${c.id}'">
+              <td style="font-weight:500;">${c.nome}</td>
+              <td>${c.tipo}</td>
+              <td>${c.doc}</td>
+              <td>${c.telefone}</td>
+              <td>${statusClienteBadge(c.status)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <div class="pagination">
+        <span class="pagination-info">Exibindo 1–${clientes.length} de ${clientes.length}</span>
+      </div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>

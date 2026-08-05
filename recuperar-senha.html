@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recuperar Senha — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-brand">
+    <img src="img/logo_branco.png" alt="Cerne — Sistema Jurídico" class="auth-logo">
+  </div>
+
+  <div class="auth-card" id="card-form">
+    <h2>Recuperar senha</h2>
+    <p class="auth-desc">Informe seu e-mail cadastrado e enviaremos as instruções de recuperação.</p>
+
+    <form id="recover-form">
+      <div class="field">
+        <label for="email">E-mail</label>
+        <input class="input" type="email" id="email" placeholder="seuemail@exemplo.com" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Enviar instruções</button>
+    </form>
+
+    <div class="auth-footer">
+      <a href="login.html">← Voltar para o login</a>
+    </div>
+  </div>
+
+  <div class="auth-card hidden" id="card-success">
+    <div class="auth-alert success">
+      ✅ Se este e-mail estiver cadastrado, você receberá as instruções em breve.
+    </div>
+    <p class="text-body-sm text-secondary">Verifique também sua caixa de spam. O link de redefinição é válido por 1 hora.</p>
+    <div class="auth-footer">
+      <a href="login.html">← Voltar para o login</a>
+    </div>
+  </div>
+
+  <p class="auth-copy">© 2026 Cerne — Protótipo de demonstração</p>
+</div>
+
+<script>
+document.getElementById("recover-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  document.getElementById("card-form").classList.add("hidden");
+  document.getElementById("card-success").classList.remove("hidden");
+});
+</script>
+</body>
+</html>

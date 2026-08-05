@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Novo Compromisso — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+<style>
+  .lembrete-item { display:flex; align-items:center; justify-content:space-between; background: var(--gray-50); border:1px solid var(--gray-200); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 8px; font-size: 13px; }
+</style>
+</head>
+<body data-active-nav="agenda">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+let lembretes = [{ antecedencia: "24 horas antes", canal: "E-mail" }];
+
+function renderPage() {
+  const clientes = DB.get("clientes").filter(c => c.status === "ativo");
+  const processos = DB.get("processos").filter(p => p.status === "andamento");
+  const root = document.getElementById("page-root");
+
+  root.innerHTML = `
+    <div class="breadcrumb"><a href="agenda.html">Agenda</a><span class="sep">/</span><span class="current">Novo Compromisso</span></div>
+    <h1 class="h1 mb-6">Novo Compromisso</h1>
+
+    <div class="card">
+      <div class="field-group-title">Dados do Compromisso</div>
+      <div class="field-row">
+        <div class="field"><label>Título <span class="required">*</span></label><input class="input" id="titulo" placeholder="Ex: Audiência de Conciliação"></div>
+        <div class="field"><label>Tipo <span class="required">*</span></label>
+          <select class="input" id="tipo"><option value="audiencia">Audiência</option><option value="prazo">Prazo</option><option value="reuniao">Reunião</option><option value="tarefa">Tarefa</option><option value="outro">Outro</option></select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Data <span class="required">*</span></label><input class="input" type="date" id="data" value="2026-07-30"></div>
+        <div class="field"><label>Hora de início <span class="required">*</span></label><input class="input" type="time" id="horaInicio" value="10:00"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Hora de término</label><input class="input" type="time" id="horaFim"></div>
+        <div class="field"><label>Local</label><input class="input" id="local" placeholder="Ex: Fórum Central, Sala 305"></div>
+      </div>
+      <div class="field"><label>Descrição / Observações</label><textarea class="input" id="descricao" placeholder="Ex: Reunião com João Silva — possível cliente. Direito trabalhista. Contato: (11) 99999-0001"></textarea></div>
+
+      <div class="field-group-title">Vínculos (opcionais)</div>
+      <p class="text-body-sm text-secondary mb-3">Você pode criar um compromisso sem vincular a nenhum cliente ou processo — útil para reuniões com prospects ou compromissos pessoais.</p>
+      <div class="field-row">
+        <div class="field"><label>Cliente</label><select class="input" id="clienteId"><option value="">Nenhum</option>${clientes.map(c => `<option value="${c.id}">${c.nome}</option>`).join("")}</select></div>
+        <div class="field"><label>Processo</label><select class="input" id="processoId"><option value="">Nenhum</option>${processos.map(p => `<option value="${p.id}">${p.titulo}</option>`).join("")}</select></div>
+      </div>
+
+      <div class="field-group-title">Notificações</div>
+      <div id="lembretes-list"></div>
+      <button class="btn btn-secondary btn-sm" onclick="adicionarLembrete()">+ Adicionar lembrete</button>
+
+      <div class="flex justify-between mt-8">
+        <button class="btn btn-secondary" onclick="window.location.href='agenda.html'">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarCompromisso()">Salvar Compromisso</button>
+      </div>
+    </div>
+  `;
+  renderLembretes();
+}
+
+function renderLembretes() {
+  document.getElementById("lembretes-list").innerHTML = lembretes.map((l, i) => `
+    <div class="lembrete-item">
+      <span>🔔 ${l.antecedencia} via ${l.canal}</span>
+      <button class="btn-icon" onclick="removerLembrete(${i})">✕</button>
+    </div>
+  `).join("") || `<p class="text-body-sm text-secondary mb-2">Nenhum lembrete configurado.</p>`;
+}
+function adicionarLembrete() { lembretes.push({ antecedencia: "1 hora antes", canal: "WhatsApp" }); renderLembretes(); }
+function removerLembrete(i) { lembretes.splice(i, 1); renderLembretes(); }
+
+function salvarCompromisso() {
+  const titulo = document.getElementById("titulo").value.trim();
+  const data = document.getElementById("data").value;
+  const horaInicio = document.getElementById("horaInicio").value;
+
+  if (!titulo || !data || !horaInicio) {
+    toast("Preencha título, data e hora de início.", "error");
+    return;
+  }
+
+  // Verifica conflito de horário (alerta, não bloqueio)
+  const conflito = DB.get("compromissos").find(c => c.data === data && c.horaInicio === horaInicio);
+  if (conflito) {
+    if (!confirm(`Você já tem um compromisso neste horário: "${conflito.titulo}". Deseja continuar?`)) return;
+  }
+
+  DB.add("compromissos", {
+    titulo, tipo: document.getElementById("tipo").value, data, horaInicio,
+    horaFim: document.getElementById("horaFim").value || null,
+    local: document.getElementById("local").value.trim(),
+    descricao: document.getElementById("descricao").value.trim(),
+    clienteId: document.getElementById("clienteId").value ? Number(document.getElementById("clienteId").value) : null,
+    processoId: document.getElementById("processoId").value ? Number(document.getElementById("processoId").value) : null
+  });
+
+  toast("Compromisso criado com sucesso.", "success");
+  setTimeout(() => window.location.href = "agenda.html", 600);
+}
+</script>
+</body>
+</html>

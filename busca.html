@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resultados da Busca — Cerne</title>
+<link rel="stylesheet" href="css/design-system.css">
+</head>
+<body data-active-nav="dashboard">
+<div class="app-shell" id="app-shell-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+function renderPage() {
+  const termo = new URLSearchParams(window.location.search).get("q") || "";
+  const root = document.getElementById("page-root");
+  const t = termo.toLowerCase();
+  const tDigits = t.replace(/\D/g, "");
+
+  const clientes = DB.get("clientes").filter(c => c.nome.toLowerCase().includes(t) || (tDigits && c.doc.replace(/\D/g,"").includes(tDigits)));
+  const processos = DB.get("processos").filter(p => p.titulo.toLowerCase().includes(t) || (tDigits && p.cnj && p.cnj.replace(/\D/g,"").includes(tDigits)));
+  const documentos = DB.get("documentos").filter(d => d.nome.toLowerCase().includes(t));
+  const compromissos = DB.get("compromissos").filter(c => c.titulo.toLowerCase().includes(t));
+
+  const total = clientes.length + processos.length + documentos.length + compromissos.length;
+
+  function nomeCliente(id) { return DB.get("clientes").find(c => c.id === id)?.nome || "—"; }
+
+  root.innerHTML = `
+    <h1 class="h1 mb-1">Resultados para "${termo}"</h1>
+    <p class="text-secondary text-body-sm mb-6">${total} resultado${total !== 1 ? "s" : ""}</p>
+
+    ${total === 0 ? `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">Nenhum resultado encontrado</div><div class="empty-desc">Tente buscar por um termo diferente.</div></div>` : ""}
+
+    ${clientes.length ? `
+      <div class="card mb-4">
+        <div class="card-title">👥 Clientes (${clientes.length})</div>
+        ${clientes.map(c => `
+          <div class="flex justify-between" style="padding:10px 0; border-bottom:1px solid var(--gray-100); cursor:pointer;" onclick="window.location.href='cliente-perfil.html?id=${c.id}'">
+            <span>👤 ${c.nome}</span><span class="text-secondary text-body-sm">${c.tipo} • ${c.doc} • ${statusClienteBadge(c.status)}</span>
+          </div>`).join("")}
+      </div>` : ""}
+
+    ${processos.length ? `
+      <div class="card mb-4">
+        <div class="card-title">⚖️ Processos (${processos.length})</div>
+        ${processos.map(p => `
+          <div class="flex justify-between" style="padding:10px 0; border-bottom:1px solid var(--gray-100); cursor:pointer;" onclick="window.location.href='processo-detalhes.html?id=${p.id}'">
+            <span>${p.titulo}</span><span class="text-secondary text-body-sm">${nomeCliente(p.clienteId)} • ${statusProcessoBadge(p.status)}</span>
+          </div>`).join("")}
+      </div>` : ""}
+
+    ${documentos.length ? `
+      <div class="card mb-4">
+        <div class="card-title">📁 Documentos (${documentos.length})</div>
+        ${documentos.map(d => `
+          <div class="flex justify-between" style="padding:10px 0; border-bottom:1px solid var(--gray-100); cursor:pointer;" onclick="window.location.href='documentos.html'">
+            <span>📄 ${d.nome}</span><span class="text-secondary text-body-sm">${d.categoria} • ${nomeCliente(d.clienteId)}</span>
+          </div>`).join("")}
+      </div>` : ""}
+
+    ${compromissos.length ? `
+      <div class="card mb-4">
+        <div class="card-title">📅 Compromissos (${compromissos.length})</div>
+        ${compromissos.map(c => `
+          <div class="flex justify-between" style="padding:10px 0; border-bottom:1px solid var(--gray-100); cursor:pointer;" onclick="window.location.href='agenda.html'">
+            <span>${c.titulo}</span><span class="text-secondary text-body-sm">${formatDate(c.data)} • ${c.horaInicio}</span>
+          </div>`).join("")}
+      </div>` : ""}
+  `;
+}
+</script>
+</body>
+</html>
