@@ -183,7 +183,11 @@ function renderShell(activeKey) {
 function wireShellEvents() {
   const sidebarToggle = document.getElementById("sidebar-toggle");
   const sidebar = document.getElementById("sidebar");
-  sidebarToggle?.addEventListener("click", () => sidebar.classList.toggle("collapsed"));
+  sidebarToggle?.addEventListener("click", () => {
+    sidebar.classList.toggle("collapsed");
+    const mainArea = document.querySelector(".main-area");
+    if (mainArea) mainArea.style.marginLeft = sidebar.classList.contains("collapsed") ? "64px" : "240px";
+  });
 
   const notifToggle = document.getElementById("notif-toggle");
   const notifPanel = document.getElementById("notif-panel");
